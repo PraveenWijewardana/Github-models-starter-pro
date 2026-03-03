@@ -54,3 +54,71 @@
 // Example:
 // User: "How do I create a function in JavaScript?"
 // Bot: "You can create a function using the `function` keyword or as an arrow function. Here's an example: ..."
+
+
+import OpenAI from "openai";
+import dotenv from "dotenv";
+import readline from "readline";
+
+dotenv.config();
+
+// 1. API Initialization
+const token = process.env.GITHUB_TOKEN;
+const endpoint = "https://models.inference.ai.azure.com";
+const modelName = "gpt-4o"; // Or your preferred GitHub model
+
+const client = new OpenAI({ baseURL: endpoint, apiKey: token });
+
+// Setup Readline for CLI interaction
+const rl = readline.createInterface({
+  input: process.stdin,
+  output: process.stdout
+});
+
+// 2. Conversation Logic & History
+const messages = [
+  { role: "system", content: "You are a helpful coding assistant. Provide clear, accurate code examples and debugging tips." }
+];
+
+async function chat() {
+  console.log("--- Coding Assistant Active (Type 'exit' to quit) ---");
+
+  const askQuestion = () => {
+    rl.question("You: ", async (userInput) => {
+      // Graceful Exit
+      if (userInput.toLowerCase() === 'exit') {
+        console.log("Goodbye!");
+        rl.close();
+        return;
+      }
+
+      // Add user message to history
+      messages.push({ role: "user", content: userInput });
+
+      try {
+        // 3. API Call with Error Handling
+        const response = await client.chat.completions.create({
+          messages: messages,
+          model: modelName,
+        });
+
+        const botReply = response.choices[0].message.content;
+        
+        console.log(`\nAssistant: ${botReply}\n`);
+
+        // Store bot reply in history for context
+        messages.push({ role: "assistant", content: botReply });
+
+      } catch (error) {
+        console.error("Error connecting to the API:", error.message);
+        console.log("Please check your token or network connection.");
+      }
+
+      askQuestion(); // Loop the conversation
+    });
+  };
+
+  askQuestion();
+}
+
+chat();
